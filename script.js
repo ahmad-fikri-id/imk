@@ -202,31 +202,40 @@ let tab = "home",
   user = { name: "", phone: "", email: "" },
   theme = "auto",
   blocked = {},
-  admin = false,
-  pin = "1234",
+  admin = null, // { c: kota, i: indeks restoran } milik admin yang sedang login
+  pins = {}, // PIN per restoran, kunci "kota|indeks"
   aFilter = "all",
   aQuery = "",
-  am = { c: "Mataram", i: 0, date: "", time: "19:00" };
+  am = { date: "", time: "19:00" };
+
+const rk = (c, i) => c + "|" + i,
+  pinOf = (c, i) => pins[rk(c, i)] || "1234",
+  mine = () =>
+    admin ? hist.filter((h) => h.city === admin.c && h.ri === admin.i) : [],
+  myName = () => R[admin.c][admin.i].n;
 
 /* ---------- Penyimpanan ---------- */
-const KEY = "ntbmeja.v1";
+const KEY = "bukbel.v1",
+  OLD_KEY = "ntbmeja.v1";
 function load() {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) || "{}");
+    const s = JSON.parse(
+      localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY) || "{}",
+    );
     hist = (s.hist || []).map((h) => ({ status: "baru", ...h }));
     user = s.user || user;
     theme = s.theme || "auto";
     city = R[s.city] ? s.city : city;
     blocked = s.blocked || {};
-    admin = !!s.admin;
-    pin = s.pin || pin;
+    admin = s.admin && R[s.admin.c] && R[s.admin.c][s.admin.i] ? s.admin : null;
+    pins = s.pins || {};
   } catch (e) {}
 }
 function save() {
   try {
     localStorage.setItem(
       KEY,
-      JSON.stringify({ hist, user, theme, city, blocked, admin, pin }),
+      JSON.stringify({ hist, user, theme, city, blocked, admin, pins }),
     );
   } catch (e) {}
 }
@@ -313,7 +322,7 @@ const PAGES = {};
 function renderNav() {
   const adm = ADM.includes(tab),
     N = adm ? NAVA : NAVU,
-    pend = hist.filter((h) => h.status === "baru").length;
+    pend = mine().filter((h) => h.status === "baru").length;
   $("nav").innerHTML =
     "<div>" +
     N.map(([k, i, l]) => {
@@ -322,10 +331,10 @@ function renderNav() {
     }).join("") +
     "</div>";
   $("hd1").innerHTML =
-    '<span class="brand">NTB Meja</span>' +
+    '<span class="brand">BUKBEL</span>' +
     (adm ? ' <span class="badge">Admin</span>' : "");
   $("hd2").textContent = adm
-    ? "Kelola reservasi dan meja restoran"
+    ? myName() + " · " + admin.c
     : "Booking meja & pesan makanan · Sumbawa, Mataram, Bima";
 }
 function go(t) {
@@ -483,7 +492,7 @@ function qr(seed, size = 200) {
 }
 let tm;
 function pay() {
-  const code = "NTB" + Math.random().toString(36).slice(2, 7).toUpperCase(),
+  const code = "BKB" + Math.random().toString(36).slice(2, 7).toUpperCase(),
     r = R[city][ri];
   let left = 600;
   const items = menu(r)
@@ -617,11 +626,20 @@ function akun() {
 <div class="card"><b>Admin restoran</b>
 ${
   admin
-    ? `<p class="mu" style="margin:4px 0 10px">Anda sudah masuk sebagai admin.</p><button class="btn pri" onclick="go('adash')">Buka panel admin</button>`
-    : `<p class="mu" style="margin:4px 0 8px">Khusus pengelola restoran. PIN awal demo: 1234.</p><input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN admin" autocomplete="off"><p id="perr" class="mu" style="margin:6px 0 0;color:var(--dng)"></p><button class="btn pri" style="margin-top:10px" onclick="loginAdmin()">Masuk admin</button>`
+    ? `<p class="mu" style="margin:4px 0 10px">Anda masuk sebagai admin <b>${esc(myName())}</b>, ${admin.c}.</p><button class="btn pri" onclick="go('adash')">Buka panel admin</button>`
+    : `<p class="mu" style="margin:4px 0 8px">Khusus pengelola restoran. Setiap restoran punya PIN sendiri. PIN awal demo: 1234.</p><label for="ar0">Restoran</label><select id="ar0">${Object.keys(
+        R,
+      )
+        .map(
+          (c) =>
+            `<optgroup label="${c}">${R[c].map((r, i) => `<option value="${c}|${i}">${r.e} ${esc(r.n)}</option>`).join("")}</optgroup>`,
+        )
+        .join(
+          "",
+        )}</select><div class="field"><label for="pin">PIN</label></div><input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN admin" autocomplete="off"><p id="perr" class="mu" style="margin:6px 0 0;color:var(--dng)"></p><button class="btn pri" style="margin-top:10px" onclick="loginAdmin()">Masuk admin</button>`
 }</div>
 <div class="card"><b>Data</b><p class="mu" style="margin:4px 0 10px">Riwayat dan data diri disimpan di perangkat ini.</p><button class="btn dng" ${hist.length ? "" : "disabled"} onclick="askWipe()">Hapus riwayat booking</button></div>
-<p class="mu" style="text-align:center;font-size:12px">NTB Meja · Sumbawa, Mataram, Bima</p>`;
+<p class="mu" style="text-align:center;font-size:12px">BUKBEL · Sumbawa, Mataram, Bima</p>`;
 }
 function saveUser() {
   const n = $("un").value.trim(),
@@ -643,11 +661,13 @@ function saveUser() {
   toast("Perubahan disimpan");
 }
 function loginAdmin() {
-  if ($("pin").value === pin) {
-    admin = true;
+  const [c, i] = $("ar0").value.split("|");
+  if ($("pin").value === pinOf(c, +i)) {
+    admin = { c, i: +i };
+    am.date = "";
     save();
     go("adash");
-    toast("Masuk sebagai admin");
+    toast("Masuk sebagai admin " + myName());
   } else $("perr").textContent = "PIN salah. Coba lagi.";
 }
 function askWipe() {
@@ -667,7 +687,7 @@ function wipe() {
          ========================================================= */
 function adash() {
   const t = today(),
-    act = hist.filter((h) => h.status !== "batal"),
+    act = mine().filter((h) => h.status !== "batal"),
     td = act
       .filter((h) => h.date === t)
       .sort((a, b) => a.time.localeCompare(b.time)),
@@ -675,8 +695,11 @@ function adash() {
     gs = td.reduce((s, h) => s + h.guests, 0),
     wait = td.filter((h) => h.status === "baru").length,
     by = {};
-  act.forEach((h) => {
-    const k = h.r + " · " + h.city;
+  mine().forEach((h) => {
+    const k =
+      { baru: "Baru", hadir: "Hadir", selesai: "Selesai", batal: "Batal" }[
+        h.status
+      ] || h.status;
     by[k] = (by[k] || 0) + 1;
   });
   const rows = Object.entries(by)
@@ -684,7 +707,7 @@ function adash() {
       .slice(0, 6),
     mx = rows[0] ? rows[0][1] : 1;
   $("app").innerHTML =
-    `<h2 class="ttl">Dashboard</h2><p class="mu" style="margin:0">${fmtDate(t)}</p>
+    `<h2 class="ttl">Dashboard</h2><p class="mu" style="margin:0">${esc(myName())} · ${fmtDate(t)}</p>
 <div class="stat4">
 <div class="card"><b>${td.length}</b><span class="mu">Reservasi hari ini</span></div>
 <div class="card"><b>${gs}</b><span class="mu">Tamu hari ini</span></div>
@@ -697,18 +720,18 @@ ${
         .slice(0, 6)
         .map((h) => {
           const [l, k] = stLabel(h);
-          return `<div class="card hc" onclick="aQuery='${h.code}';aFilter='all';go('ares')"><div class="top"><b>${h.time} · ${esc(h.name)}</b><span class="badge ${k}">${l}</span></div><span class="mu">${h.e} ${esc(h.r)}, ${h.city} · ${h.guests} tamu${h.table ? " · Meja " + h.table : ""}</span></div>`;
+          return `<div class="card hc" onclick="aQuery='${h.code}';aFilter='all';go('ares')"><div class="top"><b>${h.time} · ${esc(h.name)}</b><span class="badge ${k}">${l}</span></div><span class="mu">${h.guests} tamu${h.table ? " · Meja " + h.table : ""}</span></div>`;
         })
         .join("")
     : `<div class="empty"><div class="big">📋</div><b>Belum ada reservasi hari ini</b><p>Reservasi pelanggan akan muncul di sini. Mau coba dulu dengan data contoh?</p><button class="btn pri" onclick="seed()">Tambah data contoh</button></div>`
 }
-${rows.length ? `<div class="sec"><b>Reservasi per restoran</b></div><div class="card"><div class="bars">${rows.map(([k, v]) => `<div><div class="lbl"><span>${esc(k)}</span><b>${v}</b></div><div class="tr"><i style="width:${Math.round((v / mx) * 100)}%"></i></div></div>`).join("")}</div></div>` : ""}`;
+${rows.length ? `<div class="sec"><b>Reservasi per status</b></div><div class="card"><div class="bars">${rows.map(([k, v]) => `<div><div class="lbl"><span>${esc(k)}</span><b>${v}</b></div><div class="tr"><i style="width:${Math.round((v / mx) * 100)}%"></i></div></div>`).join("")}</div></div>` : ""}`;
 }
 
 function ares() {
-  const c = (k) => hist.filter((h) => k === "all" || h.status === k).length;
+  const c = (k) => mine().filter((h) => k === "all" || h.status === k).length;
   $("app").innerHTML = `<h2 class="ttl">Reservasi</h2>
-<input id="aq" placeholder="Cari kode, nama, atau restoran" value="${esc(aQuery)}" oninput="aQuery=this.value;alist()" style="margin-top:8px" aria-label="Cari reservasi">
+<input id="aq" placeholder="Cari kode atau nama tamu" value="${esc(aQuery)}" oninput="aQuery=this.value;alist()" style="margin-top:8px" aria-label="Cari reservasi">
 <div class="tabs">${[
     ["all", "Semua"],
     ["baru", "Baru"],
@@ -726,11 +749,11 @@ function ares() {
 }
 function alist() {
   const q = aQuery.trim().toLowerCase(),
-    arr = hist
+    arr = mine()
       .filter(
         (h) =>
           (aFilter === "all" || h.status === aFilter) &&
-          (!q || (h.code + " " + h.name + " " + h.r).toLowerCase().includes(q)),
+          (!q || (h.code + " " + h.name).toLowerCase().includes(q)),
       )
       .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
   $("alist").innerHTML = arr.length
@@ -748,15 +771,15 @@ function acard(h) {
         : h.status === "hadir"
           ? `<button class="btn pri" onclick="setSt('${h.code}','selesai')">Selesaikan</button>`
           : "";
-  return `<div class="card"><div class="top"><b>${h.e} ${esc(h.r)}, ${h.city}</b><span class="badge ${k}">${l}</span></div>
+  return `<div class="card"><div class="top"><b>${esc(h.name)}</b><span class="badge ${k}">${l}</span></div>
 <div class="mu">${fmtDate(h.date)} · ${h.time} · ${h.guests} tamu${h.table ? " · Meja " + h.table : ""}</div>
-<div class="row" style="margin-top:6px"><span>${esc(h.name)} · <a class="wa" href="${wa}" target="_blank" rel="noopener">${esc(h.phone)}</a></span><b>${rp(h.total)}</b></div>
+<div class="row" style="margin-top:6px"><span><a class="wa" href="${wa}" target="_blank" rel="noopener">${esc(h.phone)}</a></span><b>${rp(h.total)}</b></div>
 <div class="row"><span class="mu">Kode ${h.code}</span></div>
 ${its ? `<div class="mu" style="margin-top:2px">Pesanan: ${esc(its)}</div>` : ""}
 ${acts ? `<div class="acts">${acts}</div>` : ""}</div>`;
 }
 function setSt(code, st) {
-  const h = hist.find((x) => x.code === code);
+  const h = mine().find((x) => x.code === code);
   if (!h) return;
   h.status = st;
   save();
@@ -772,7 +795,7 @@ function setSt(code, st) {
   );
 }
 function askCancel(code) {
-  const h = hist.find((x) => x.code === code);
+  const h = mine().find((x) => x.code === code);
   if (!h) return;
   $("ov").innerHTML =
     `<div class="ov"><div class="box"><div style="font-size:40px">⚠️</div><h3 style="margin:0">Batalkan reservasi ${h.code}?</h3><p class="mu">${esc(h.name)} · ${h.time}${h.table ? " · Meja " + h.table : ""}. Meja akan tersedia lagi. Pengembalian dana dilakukan manual lewat QRIS.</p><button class="btn dng" onclick="setSt('${h.code}','batal')">Ya, batalkan</button><button class="back" onclick="cl()">Kembali</button></div></div>`;
@@ -780,25 +803,20 @@ function askCancel(code) {
 
 function ameja() {
   if (!am.date) am.date = today();
-  const c = am.c,
-    sts = TABLES.map((t) => tblState(c, am.i, t.id, am.date, am.time).s),
+  const c = admin.c,
+    i = admin.i,
+    sts = TABLES.map((t) => tblState(c, i, t.id, am.date, am.time).s),
     n = (k) => sts.filter((x) => x === k).length;
   $("app").innerHTML =
-    `<h2 class="ttl">Denah meja</h2><p class="mu" style="margin:0">Pilih restoran, tanggal, dan jam. Ketuk meja untuk melihat detail.</p>
-<div class="tabs">${Object.keys(R)
-      .map(
-        (k) =>
-          `<button class="tab ${k == c ? "on" : ""}" onclick="am.c='${k}';am.i=0;ameja()">${k}</button>`,
-      )
-      .join("")}</div>
-<div class="card"><label for="ar">Restoran</label><select id="ar" onchange="am.i=+this.value;ameja()">${R[c].map((r, i) => `<option value="${i}" ${i == am.i ? "selected" : ""}>${r.e} ${r.n}</option>`).join("")}</select>
+    `<h2 class="ttl">Denah meja</h2><p class="mu" style="margin:0">${esc(myName())}. Pilih tanggal dan jam, lalu ketuk meja untuk melihat detail.</p>
+<div class="card">
 <div class="sel2"><div><label>Tanggal</label><input type="date" value="${am.date}" onchange="am.date=this.value||today();ameja()"></div>
 <div><label>Jam</label><select onchange="am.time=this.value;ameja()">${TIMES.map((t) => `<option ${t == am.time ? "selected" : ""}>${t}</option>`).join("")}</select></div></div>
 <p class="sum"><b>${n("free")}</b> kosong · <b>${n("taken")}</b> terisi · <b>${n("off")}</b> nonaktif</p>
-${tableMap(c, am.i, am.date, am.time, { admin: true, fn: "atbl" })}</div>`;
+${tableMap(c, i, am.date, am.time, { admin: true, fn: "atbl" })}</div>`;
 }
 function atbl(id) {
-  const st = tblState(am.c, am.i, id, am.date, am.time),
+  const st = tblState(admin.c, admin.i, id, am.date, am.time),
     t = TABLES.find((x) => x.id === id);
   let body;
   if (st.s === "taken") {
@@ -811,7 +829,7 @@ function atbl(id) {
     `<div class="ov" onclick="if(event.target===this)cl()"><div class="box"><h3 style="margin:0">Meja ${id}</h3><p class="mu" style="margin:2px 0 0">${t.cap} kursi · ${t.zone}</p>${body}<button class="back" onclick="cl()">Tutup</button></div></div>`;
 }
 function togOff(id) {
-  const k = tk(am.c, am.i, id);
+  const k = tk(admin.c, admin.i, id);
   if (blocked[k]) delete blocked[k];
   else blocked[k] = 1;
   save();
@@ -820,11 +838,25 @@ function togOff(id) {
 }
 
 function aset() {
-  $("app").innerHTML = `<h2 class="ttl">Pengaturan admin</h2>
-<div class="card"><b>Ubah PIN</b><div class="field"><label for="np">PIN baru (4–6 angka)</label><input id="np" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div><p id="nperr" class="mu" style="margin:6px 0 0;color:var(--dng)"></p><button class="btn pri" style="margin-top:10px" onclick="savePin()">Simpan PIN</button></div>
-<div class="card"><b>Data contoh</b><p class="mu" style="margin:4px 0 10px">Tambah beberapa reservasi palsu untuk mencoba dashboard dan denah meja.</p><button class="btn pri" onclick="seed()">Tambah data contoh</button><div style="height:8px"></div><button class="btn dng" ${hist.length ? "" : "disabled"} onclick="askWipe()">Hapus semua reservasi</button></div>
+  const n = mine().length;
+  $("app").innerHTML =
+    `<h2 class="ttl">Pengaturan admin</h2><p class="mu" style="margin:0">${esc(myName())}, ${admin.c}</p>
+<div class="card"><b>Ubah PIN</b><p class="mu" style="margin:4px 0 0">PIN ini hanya berlaku untuk restoran Anda.</p><div class="field"><label for="np">PIN baru (4–6 angka)</label><input id="np" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div><p id="nperr" class="mu" style="margin:6px 0 0;color:var(--dng)"></p><button class="btn pri" style="margin-top:10px" onclick="savePin()">Simpan PIN</button></div>
+<div class="card"><b>Data contoh</b><p class="mu" style="margin:4px 0 10px">Tambah beberapa reservasi palsu untuk restoran ini guna mencoba dashboard dan denah meja.</p><button class="btn pri" onclick="seed()">Tambah data contoh</button><div style="height:8px"></div><button class="btn dng" ${n ? "" : "disabled"} onclick="askWipeA()">Hapus semua reservasi restoran ini</button></div>
 <div class="card"><b>Mode</b><div style="height:8px"></div><button class="btn pri" onclick="go('home')">Lihat sebagai pelanggan</button><div style="height:8px"></div><button class="btn dng" onclick="logoutAdmin()">Keluar dari admin</button></div>
-<div class="note">Demo: PIN dan semua data disimpan di browser perangkat ini, jadi admin hanya melihat reservasi yang dibuat di perangkat yang sama. Untuk dipakai sungguhan, butuh server, database, dan login admin yang aman.</div>`;
+<div class="note">Demo: PIN dan semua data disimpan di browser perangkat ini. Admin hanya melihat dan mengelola reservasi restorannya sendiri. Untuk dipakai sungguhan, butuh server, database, dan login admin yang aman.</div>`;
+}
+function askWipeA() {
+  $("ov").innerHTML =
+    `<div class="ov"><div class="box"><div style="font-size:40px">🗑️</div><h3 style="margin:0">Hapus semua reservasi?</h3><p class="mu">${mine().length} reservasi di ${esc(myName())} akan dihapus dan mejanya tersedia lagi. Restoran lain tidak terpengaruh. Tindakan ini tidak bisa dibatalkan.</p><button class="btn dng" onclick="wipeA()">Hapus reservasi</button><button class="back" onclick="cl()">Batal</button></div></div>`;
+}
+function wipeA() {
+  hist = hist.filter((h) => !(h.city === admin.c && h.ri === admin.i));
+  save();
+  cl();
+  renderNav();
+  aset();
+  toast("Reservasi dihapus");
 }
 function savePin() {
   const v = $("np").value;
@@ -832,13 +864,13 @@ function savePin() {
     $("nperr").textContent = "PIN harus 4–6 angka.";
     return;
   }
-  pin = v;
+  pins[rk(admin.c, admin.i)] = v;
   save();
   aset();
   toast("PIN diperbarui");
 }
 function logoutAdmin() {
-  admin = false;
+  admin = null;
   save();
   go("akun");
 }
@@ -855,8 +887,8 @@ function seed() {
     gs = [2, 4, 3, 6, 2, 4];
   let n = 0;
   names.forEach((nm, k) => {
-    const c = Object.keys(R)[k % 3],
-      i = k % 3,
+    const c = admin.c,
+      i = admin.i,
       date = k < 4 ? today() : addDays(1),
       time = TIMES[(k * 2 + 1) % TIMES.length],
       t = TABLES.find(
