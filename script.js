@@ -151,6 +151,7 @@ const FEE = 10000,
     ["adash", "📊", "Dashboard"],
     ["ares", "📋", "Reservasi"],
     ["ameja", "🪑", "Meja"],
+    ["amenu", "🍽️", "Menu"],
     ["aset", "⚙️", "Admin"],
   ],
   ADM = NAVA.map((n) => n[0]),
@@ -202,6 +203,9 @@ let tab = "home",
   user = { name: "", phone: "", email: "" },
   theme = "auto",
   blocked = {},
+  gone = {}, // menu bawaan yang dihapus admin, kunci "namaRestoran|namaMenu"
+  extra = {}, // menu tambahan dari admin: { namaRestoran: [{e,n,p,img}] }
+  newImg = "", // foto menu baru yang sedang dipilih admin (data URL)
   admin = null, // { c: kota, i: indeks restoran } milik admin yang sedang login
   pins = {}, // PIN per restoran, kunci "kota|indeks"
   aFilter = "all",
@@ -227,6 +231,8 @@ function load() {
     theme = s.theme || "auto";
     city = R[s.city] ? s.city : city;
     blocked = s.blocked || {};
+    gone = s.gone || {};
+    extra = s.extra || {};
     admin = s.admin && R[s.admin.c] && R[s.admin.c][s.admin.i] ? s.admin : null;
     pins = s.pins || {};
   } catch (e) {}
@@ -235,7 +241,17 @@ function save() {
   try {
     localStorage.setItem(
       KEY,
-      JSON.stringify({ hist, user, theme, city, blocked, admin, pins }),
+      JSON.stringify({
+        hist,
+        user,
+        theme,
+        city,
+        blocked,
+        gone,
+        extra,
+        admin,
+        pins,
+      }),
     );
   } catch (e) {}
 }
@@ -250,15 +266,38 @@ function toast(t) {
   setTimeout(() => ($("toast").innerHTML = ""), 1800);
 }
 
-const menu = (r) =>
-  r.m.map((s) => {
+const parseM = (s) => {
     const [x, y, z] = s.split("|");
     return { e: x, n: y, p: +z };
-  });
+  },
+  gk = (r, n) => r.n + "|" + n,
+  menu = (r) =>
+    r.m
+      .map(parseM)
+      .filter((m) => !gone[gk(r, m.n)])
+      .concat(
+        (extra[r.n] || []).map((x) => ({
+          e: esc(x.e),
+          n: esc(x.n),
+          p: x.p,
+          img: x.img || "",
+        })),
+      ),
+  slug = (s) =>
+    String(s)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, ""),
+  // Foto: foto/resto/<nama>.jpg atau foto/menu/<nama>.jpg. Jika file belum ada, emoji tampil.
+  thumb = (kind, name, emo, cls = "", img = "") =>
+    `<div class="ico ${cls}">${emo}<img src="${img || `foto/${kind}/${slug(name)}.jpg`}" alt="${esc(name)}" loading="lazy" onerror="this.remove()"></div>`;
 const sub = () =>
   menu(R[city][ri]).reduce((s, m, i) => s + m.p * (cart[i] || 0), 0);
 const total = () => FEE + sub();
-const minPrice = (r) => rp(Math.min(...menu(r).map((m) => m.p)));
+const minPrice = (r) => {
+  const a = menu(r).map((m) => m.p);
+  return a.length ? rp(Math.min(...a)) : "-";
+};
 const upcoming = (h) =>
   new Date(h.date + "T" + h.time).getTime() + 2 * 3600e3 > Date.now();
 const stLabel = (h) =>
@@ -366,7 +405,7 @@ function home() {
 ${next ? `<div class="sec"><b>Reservasi berikutnya</b></div><div class="card hc" onclick="detail('${next.code}')"><div class="top"><b>${next.e} ${esc(next.r)}, ${next.city}</b><span class="badge">Akan datang</span></div><span class="mu">${fmtDate(next.date)} · ${next.time} · ${next.guests} tamu${next.table ? " · Meja " + next.table : ""}</span><div class="row" style="margin-top:6px"><span>Kode <b>${next.code}</b></span><span class="ok">Lunas</span></div></div>` : ""}
 <div class="sec"><b>Restoran di ${city}</b><button onclick="go('booking')">Lihat semua</button></div>
 ${cityTabs("home")}
-<div class="hs">${R[city].map((r, i) => `<div class="pc" onclick="startBooking('${city}',${i})"><div class="ico">${r.e}</div><h3>${r.n}</h3><small class="mu">${r.t}</small><br><small class="mu">Mulai ${minPrice(r)}</small></div>`).join("")}</div>
+<div class="hs">${R[city].map((r, i) => `<div class="pc" onclick="startBooking('${city}',${i})">${thumb("resto", r.n, r.e)}<h3>${r.n}</h3><small class="mu">${r.t}</small><br><small class="mu">Mulai ${minPrice(r)}</small></div>`).join("")}</div>
 <div class="sec"><b>Cara booking</b></div>
 <div class="steps">
 <div class="card"><div class="ico">🍽️</div><div><b>Pilih restoran</b><br><span class="mu">Lihat menu dan harga di tiga kota.</span></div></div>
@@ -382,7 +421,7 @@ function booking() {
   $("app").innerHTML =
     `<h2 class="ttl">Booking meja</h2><p class="mu" style="margin:0">Pilih kota dan restoran.</p>
 ${cityTabs("booking")}
-${R[city].map((r, i) => `<div class="card r" onclick="open_(${i})"><div class="ico">${r.e}</div><div><h3>${r.n}</h3><small>${r.t} · ${r.a}, ${city}</small><br><small>Mulai ${minPrice(r)} · Buka 10.00–22.00</small></div></div>`).join("")}
+${R[city].map((r, i) => `<div class="card r" onclick="open_(${i})">${thumb("resto", r.n, r.e)}<div><h3>${r.n}</h3><small>${r.t} · ${r.a}, ${city}</small><br><small>Mulai ${minPrice(r)} · Buka 10.00–22.00</small></div></div>`).join("")}
 <div class="note">💳 Pembayaran online hanya via <b>QRIS</b>. Ingin bayar tunai? Silakan langsung ke kasir restoran.</div>`;
 }
 function open_(i) {
@@ -395,7 +434,7 @@ function open_(i) {
   if (!f.date || f.date < today()) f.date = today();
   $("app").innerHTML =
     `<button class="back" onclick="booking()">← Kembali ke ${city}</button>
-<div class="card"><div class="r"><div class="ico">${r.e}</div><div><h3>${r.n}</h3><small>${r.t} · ${r.a}, ${city}</small></div></div></div>
+<div class="card"><div class="r">${thumb("resto", r.n, r.e)}<div><h3>${r.n}</h3><small>${r.t} · ${r.a}, ${city}</small></div></div></div>
 <div class="card"><b>Detail reservasi</b><div class="grid" style="margin-top:8px">
 <div><label for="fn">Nama</label><input id="fn" value="${esc(f.name)}" placeholder="Nama pemesan" oninput="f.name=this.value;upd()"></div>
 <div><label for="fp">No. WhatsApp</label><input id="fp" type="tel" value="${esc(f.phone)}" placeholder="08xxxxxxxxxx" oninput="f.phone=this.value;upd()"></div>
@@ -438,7 +477,7 @@ function mn() {
   $("mn").innerHTML = menu(R[city][ri])
     .map(
       (m, i) =>
-        `<div class="m"><span style="font-size:28px">${m.e}</span><div class="t"><b>${m.n}</b><span class="mu">${rp(m.p)}</span></div><div class="q"><button aria-label="Kurangi ${m.n}" onclick="ch(${i},-1)">−</button><span>${cart[i] || 0}</span><button aria-label="Tambah ${m.n}" onclick="ch(${i},1)">+</button></div></div>`,
+        `<div class="m">${thumb("menu", m.n, m.e, "mi", m.img)}<div class="t"><b>${m.n}</b><span class="mu">${rp(m.p)}</span></div><div class="q"><button aria-label="Kurangi ${m.n}" onclick="ch(${i},-1)">−</button><span>${cart[i] || 0}</span><button aria-label="Tambah ${m.n}" onclick="ch(${i},1)">+</button></div></div>`,
     )
     .join("");
 }
@@ -837,6 +876,115 @@ function togOff(id) {
   ameja();
 }
 
+function amenu() {
+  newImg = "";
+  const r = R[admin.c][admin.i],
+    all = r.m.map((s, k) => ({ k, ...parseM(s) })),
+    on = all.filter((m) => !gone[gk(r, m.n)]),
+    ex = extra[r.n] || [],
+    off = all.length - on.length,
+    row = (m, fn) =>
+      `<div class="m">${thumb("menu", m.n, m.e, "mi", m.img)}<div class="t"><b>${esc(m.n)}</b><span class="mu">${rp(m.p)}</span></div><button class="btn dng" style="width:auto;padding:8px 14px;border-radius:10px" onclick="${fn}">Hapus</button></div>`;
+  $("app").innerHTML =
+    `<h2 class="ttl">Menu</h2><p class="mu" style="margin:0">${esc(myName())}. ${on.length + ex.length} menu tampil di halaman pelanggan.</p>
+<div class="card"><b>Tambah menu</b>
+<div class="field"><label for="nmn">Nama menu</label><input id="nmn" maxlength="40" placeholder="Contoh: Ayam Penyet"></div>
+<div class="grid field"><div><label for="nmp">Harga (Rp)</label><input id="nmp" inputmode="numeric" maxlength="7" placeholder="25000"></div><div><label for="nme">Emoji (opsional)</label><input id="nme" maxlength="8" placeholder="🍽️"></div></div>
+<div class="field"><label for="nmf">Foto (opsional)</label><input id="nmf" type="file" accept="image/*" onchange="pickImg(this)"><p id="nmimg" class="mu" style="margin:4px 0 0"></p></div>
+<p id="nmerr" class="mu" style="margin:6px 0 0;color:var(--dng)"></p>
+<button class="btn pri" style="margin-top:10px" onclick="addMenu()">Tambah menu</button></div>
+<div class="card"><b>Daftar menu</b>${on.map((m) => row(m, `askDelMenu(${m.k})`)).join("")}${ex.map((m, j) => row({ ...m, e: esc(m.e) }, `askDelExtra(${j})`)).join("")}</div>
+${off ? `<button class="btn sec2" onclick="restoreMenu()">Pulihkan ${off} menu bawaan yang dihapus</button>` : ""}`;
+}
+function pickImg(inp) {
+  const fl = inp.files[0],
+    msg = $("nmimg");
+  newImg = "";
+  if (!fl) return (msg.textContent = "");
+  const rd = new FileReader();
+  rd.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const sc = Math.min(1, 480 / Math.max(im.width, im.height)),
+        c = document.createElement("canvas");
+      c.width = Math.round(im.width * sc);
+      c.height = Math.round(im.height * sc);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      newImg = c.toDataURL("image/jpeg", 0.8);
+      msg.textContent = "Foto siap dipakai.";
+    };
+    im.onerror = () => (msg.textContent = "File itu bukan gambar yang valid.");
+    im.src = rd.result;
+  };
+  rd.readAsDataURL(fl);
+}
+function addMenu() {
+  const r = R[admin.c][admin.i],
+    n = $("nmn").value.trim(),
+    p = +$("nmp").value.replace(/\D/g, ""),
+    e = $("nme").value.trim() || "🍽️";
+  let err = "";
+  if (n.length < 2) err = "Nama menu minimal 2 huruf.";
+  else if (n.includes("|")) err = "Nama menu tidak boleh memakai tanda |.";
+  else if (!(p >= 1000)) err = "Harga minimal Rp 1.000.";
+  else if (menu(r).some((m) => m.n.toLowerCase() === esc(n).toLowerCase()))
+    err = "Nama menu itu sudah ada.";
+  if (err) {
+    $("nmerr").textContent = err;
+    return;
+  }
+  (extra[r.n] = extra[r.n] || []).push({ e, n, p, img: newImg });
+  save();
+  amenu();
+  toast("Menu ditambahkan");
+}
+function askDelExtra(j) {
+  const r = R[admin.c][admin.i],
+    m = (extra[r.n] || [])[j];
+  if (!m) return;
+  if (menu(r).length <= 1) {
+    toast("Sisakan minimal 1 menu");
+    return;
+  }
+  $("ov").innerHTML =
+    `<div class="ov"><div class="box"><div style="font-size:40px">🗑️</div><h3 style="margin:0">Hapus menu ini?</h3><p class="mu">${esc(m.n)} (${rp(m.p)}) akan dihapus permanen. Reservasi yang sudah ada tidak terpengaruh.</p><button class="btn dng" onclick="delExtra(${j})">Hapus menu</button><button class="back" onclick="cl()">Batal</button></div></div>`;
+}
+function delExtra(j) {
+  const r = R[admin.c][admin.i];
+  if (menu(r).length <= 1 || !(extra[r.n] || [])[j]) return cl();
+  extra[r.n].splice(j, 1);
+  save();
+  cl();
+  amenu();
+  toast("Menu dihapus");
+}
+function askDelMenu(k) {
+  const r = R[admin.c][admin.i],
+    m = parseM(r.m[k]);
+  if (menu(r).length <= 1) {
+    toast("Sisakan minimal 1 menu");
+    return;
+  }
+  $("ov").innerHTML =
+    `<div class="ov"><div class="box"><div style="font-size:40px">🗑️</div><h3 style="margin:0">Hapus menu ini?</h3><p class="mu">${esc(m.n)} (${rp(m.p)}) tidak akan tampil lagi di halaman pelanggan. Reservasi yang sudah ada tidak terpengaruh. Bisa dipulihkan kapan saja.</p><button class="btn dng" onclick="delMenu(${k})">Hapus menu</button><button class="back" onclick="cl()">Batal</button></div></div>`;
+}
+function delMenu(k) {
+  const r = R[admin.c][admin.i];
+  if (menu(r).length <= 1) return cl();
+  gone[gk(r, parseM(r.m[k]).n)] = 1;
+  save();
+  cl();
+  amenu();
+  toast("Menu dihapus");
+}
+function restoreMenu() {
+  const r = R[admin.c][admin.i];
+  r.m.forEach((s) => delete gone[gk(r, parseM(s).n)]);
+  save();
+  amenu();
+  toast("Menu dipulihkan");
+}
+
 function aset() {
   const n = mine().length;
   $("app").innerHTML =
@@ -931,6 +1079,7 @@ Object.assign(PAGES, {
   adash,
   ares,
   ameja,
+  amenu,
   aset,
 });
 load();
