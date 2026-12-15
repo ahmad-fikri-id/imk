@@ -776,3 +776,18 @@ a.wa {
 .pc .ico {
   height: 110px;
 }
+
+/* Tombol foto di admin */
+.btn.sm {
+  width: auto;
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  text-align: center;
+}
+.m .ab {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+}
