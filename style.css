@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap");
 :root {
   --bg: #fbf6ee;
   --card: #fff;
@@ -790,4 +791,291 @@ a.wa {
   flex-direction: column;
   gap: 6px;
   align-items: stretch;
+}
+
+/* ---------- Halaman masuk & daftar (tampilan depan) ---------- */
+#auth {
+  display: none;
+}
+body.gate > header,
+body.gate > main,
+body.gate > #bar,
+body.gate > #nav {
+  display: none;
+}
+body.gate #auth {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  overflow-y: auto;
+  background: var(--bg);
+}
+.au-top {
+  flex: none;
+  background: #c2410c;
+  color: #fff;
+  text-align: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 40px) 24px 68px;
+}
+.au-brand {
+  font:
+    700 40px/1.1 Georgia,
+    "Times New Roman",
+    serif;
+  letter-spacing: 1px;
+}
+.au-w {
+  margin: 14px 0 4px;
+  font-size: 22px;
+  font-weight: 700;
+}
+.au-s {
+  margin: 0;
+  font-size: 14px;
+  opacity: 0.9;
+}
+.au-sheet {
+  position: relative;
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 480px;
+  margin: -32px auto 0;
+  background: var(--card);
+  border: 1px solid var(--bd);
+  border-radius: 28px 28px 0 0;
+  padding: 20px 20px calc(28px + env(safe-area-inset-bottom, 0px));
+}
+.seg.two {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 0;
+}
+.au-h {
+  font:
+    700 26px/1.2 Georgia,
+    "Times New Roman",
+    serif;
+  margin: 18px 0 2px;
+  color: var(--ac);
+}
+.af {
+  position: relative;
+  margin-top: 12px;
+}
+.af .ic {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 18px;
+  pointer-events: none;
+}
+.af input,
+.af select {
+  padding: 14px 48px 14px 46px;
+  border-radius: 999px;
+  background: var(--ac2);
+  border-color: transparent;
+}
+.af input::placeholder {
+  color: var(--mu);
+}
+.eye {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: none;
+  font-size: 18px;
+  cursor: pointer;
+}
+.aerr {
+  min-height: 20px;
+  margin: 10px 0 8px;
+  font-size: 13px;
+  color: var(--dng);
+}
+form .btn.pri {
+  border-radius: 999px;
+  padding: 15px;
+}
+.au-sw {
+  text-align: center;
+  margin: 16px 0 0;
+  font-size: 14px;
+  color: var(--mu);
+}
+.lnk {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ac);
+  cursor: pointer;
+}
+
+/* ---------- Galeri foto menu (pelanggan) ---------- */
+.gal {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  text-align: center;
+}
+.gi b {
+  display: block;
+  font-size: 14px;
+  margin-top: 6px;
+}
+.gi span {
+  font-size: 13px;
+}
+.ico.gp {
+  width: 100%;
+  height: 120px;
+  font-size: 48px;
+  border-radius: 14px;
+}
+/* Logo restoran */
+.logo {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #fff;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+/* ========== Tema "Daun & Kunyit" ========== */
+:root {
+  --bg: #f2f5ef;
+  --card: #fff;
+  --tx: #15261f;
+  --mu: #5b6d64;
+  --ac: #1f6047;
+  --ac2: #e3eee6;
+  --bd: #dbe5dc;
+  --ok: #15803d;
+  --on: #fff;
+  --deep: #174a37;
+  --gold: #f4b740;
+  --sh: 0 6px 20px -12px rgba(21, 60, 44, 0.35);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1714;
+    --card: #17231e;
+    --tx: #e8f1ec;
+    --mu: #93a79d;
+    --ac: #6fcf9f;
+    --ac2: #1f352b;
+    --bd: #293d34;
+    --on: #0b1a13;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1714;
+  --card: #17231e;
+  --tx: #e8f1ec;
+  --mu: #93a79d;
+  --ac: #6fcf9f;
+  --ac2: #1f352b;
+  --bd: #293d34;
+  --on: #0b1a13;
+}
+body {
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+h1,
+h2.ttl,
+.hero h2,
+.au-brand,
+.au-h,
+.av,
+.stat b,
+.stat4 b {
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.brand {
+  background: var(--deep);
+  color: var(--gold);
+  border-radius: 12px 12px 12px 3px;
+}
+
+.tab.on,
+.btn.pri,
+.seg button.on,
+.tb.sl,
+.tb.sl span,
+.av,
+.nav .bdg {
+  color: var(--on);
+}
+.btn.pri {
+  border-radius: 14px;
+  font-weight: 700;
+}
+.btn:active:not(:disabled),
+.card.hc:active,
+.pc:active {
+  transform: scale(0.98);
+}
+
+.card,
+.pc {
+  border-radius: 18px;
+  box-shadow: var(--sh);
+}
+input,
+select {
+  border-radius: 12px;
+}
+
+/* Motif anyaman pada spanduk */
+.hero,
+.au-top {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.05) 0 10px,
+      transparent 10px 20px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(0, 0, 0, 0.08) 0 10px,
+      transparent 10px 20px
+    ),
+    #1a5440;
+  color: #fff;
+}
+.hero {
+  border-radius: 24px 24px 24px 6px;
+  padding: 24px 20px;
+}
+.hero .btn {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #2b1d02;
+}
+.au-brand {
+  color: var(--gold);
+}
+
+.nav {
+  box-shadow: 0 -8px 24px -18px rgba(0, 0, 0, 0.35);
+}
+.nav button.on::before {
+  display: none;
+}
+.nav button.on .i {
+  background: var(--ac2);
+  border-radius: 99px;
+  padding: 3px 14px;
 }
